@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Manresa House 3D Walkthrough</title>
+<meta name="claude:search" content="Interactive 3D walkthrough of the two-storey Manresa house at BF Homes, Paranaque, built from the architect's working drawings, lighting layout, kitchen and cabinet details. Walk in first person or orbit the whole house, switch day, golden hour and night, and toggle the lights. Furnishings are illustrative.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<style>
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;overflow:hidden;background:#0d1117;color:#eef0f2;font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-user-select:none;user-select:none}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+body.locked #c{cursor:none}
+.glass{background:rgba(14,18,24,.66);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.12);border-radius:12px}
+#bar{position:fixed;top:10px;left:10px;right:10px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;pointer-events:none}
+#bar>*{pointer-events:auto}
+.grp{display:flex;padding:3px;gap:2px}
+button,select{font:inherit;color:inherit;background:transparent;border:0;padding:6px 11px;border-radius:9px;cursor:pointer}
+select{appearance:none;-webkit-appearance:none;padding-right:12px}
+select option{color:#111}
+button:hover,select:hover{background:rgba(255,255,255,.1)}
+button.on{background:#e7b25a;color:#1a1408;font-weight:600}
+.solo{padding:3px}
+#info{position:fixed;top:62px;left:12px;padding:9px 14px;pointer-events:none}
+#room{font-size:18px;font-weight:600;letter-spacing:.2px}
+#floor{font-size:12px;opacity:.7}
+#mmw{position:fixed;right:10px;bottom:10px;padding:6px}
+#mm{width:120px;height:290px;display:block;border-radius:8px}
+#mmw .fl{display:flex;gap:4px;margin-bottom:6px}
+#mmw .fl button{flex:1;padding:4px 0;font-size:12px}
+#hint{position:fixed;left:12px;bottom:12px;padding:8px 12px;font-size:12px;opacity:.85;pointer-events:none;max-width:340px}
+kbd{font:600 12px ui-monospace,monospace;background:rgba(255,255,255,.16);border-radius:5px;padding:1px 6px;margin-right:2px}
+#prompt{position:fixed;left:50%;bottom:70px;transform:translateX(-50%);padding:9px 16px;display:none;cursor:pointer;font-size:15px}
+#prompt.show{display:block}
+#joy{position:fixed;width:110px;height:110px;border-radius:50%;background:rgba(255,255,255,.1);border:2px solid rgba(255,255,255,.3);display:none;pointer-events:none}
+#joy.show{display:block}
+#joyk{position:absolute;left:35px;top:35px;width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,.5)}
+#cross{position:fixed;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:rgba(255,255,255,.55);pointer-events:none}
+body.overview #cross,body.overview #hint,body.touch #cross{display:none}
+.ovonly{display:none}
+body.overview .ovonly{display:flex}
+body.overview #mmw{display:none}
+.layer{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(6,9,13,.72);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);padding:16px}
+.layer.show{display:flex}
+.card{max-width:520px;width:100%;padding:26px 28px;background:#151a22;border:1px solid rgba(255,255,255,.12);border-radius:16px;max-height:92vh;overflow:auto}
+.card h1{font-size:22px;margin-bottom:6px}
+.card p{margin:10px 0;opacity:.85}
+.card ul{margin:10px 0 10px 18px;opacity:.85}
+.card li{margin:4px 0}
+.big{display:block;width:100%;margin-top:16px;padding:12px;background:#e7b25a;color:#1a1408;font-weight:700;font-size:16px;border-radius:11px}
+.big:hover{background:#f0c070}
+#loading{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#0d1117;z-index:9}
+body.ready #loading{display:none}
+@media(max-width:640px){#mm{width:84px;height:202px}#hint{display:none}#info{top:104px}button,select{padding:6px 8px;font-size:13px}}
+body.touch #hint{display:none}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="loading">Building the house...</div>
+<div id="cross"></div>
+
+<div id="bar">
+  <div class="glass grp"><button data-mode="walk" class="on">Walk</button><button data-mode="overview">Overview</button></div>
+  <div class="glass grp"><button data-time="day" class="on">Day</button><button data-time="golden">Golden hour</button><button data-time="night">Night</button></div>
+  <div class="glass grp"><button id="bLights" class="on">Lights on</button><button id="bTone">Tone: Warm</button></div>
+  <div class="glass grp"><select id="jump"><option value="">Jump to...</option></select></div>
+  <div class="glass grp ovonly"><button id="bRoof">Roof</button><button id="bUpper" class="on">Upper floor</button></div>
+  <div class="glass grp"><button id="bAbout">About</button></div>
+</div>
+
+<div id="info" class="glass"><div id="room">Street</div><div id="floor">Street</div></div>
+
+<div id="mmw" class="glass">
+  <div class="fl"><button data-floor="1">2F</button><button data-floor="0" class="on">GF</button></div>
+  <canvas id="mm" width="120" height="290"></canvas>
+</div>
+
+<div id="hint" class="glass"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move &nbsp; <kbd>Shift</kbd> run &nbsp; <kbd>F</kbd> doors<br>Click to look around, <kbd>Esc</kbd> to release the mouse</div>
+<div id="prompt" class="glass"></div>
+<div id="joy"><div id="joyk"></div></div>
+
+<div id="intro" class="layer">
+  <div class="card">
+    <h1>Manresa House</h1>
+    <p>A walkable 3D model of the two-storey home at BF Homes Manresa, Paranaque, built from the architect's working drawings, the lighting layout, and the kitchen and cabinet details.</p>
+    <ul>
+      <li>Start on the street, come in through the gate and the front door.</li>
+      <li>Open doors with F, or tap the prompt on a phone.</li>
+      <li>Use Jump to for any room, Overview for a dollhouse view, and the time and light buttons to feel the house in different light.</li>
+    </ul>
+    <p style="font-size:13px;opacity:.7">Furniture, plants and some finishes are illustrative. Room sizes follow the drawings to within about 30 cm.</p>
+    <button class="big" id="enter">Start walking</button>
+  </div>
+</div>
+
+<div id="about" class="layer">
+  <div class="card">
+    <h1>About this model</h1>
+    <ul>
+      <li>Layout, heights and openings come from the architect's working drawings, Rev 01.</li>
+      <li>Lights follow the electrical lighting schedule: downlights, wall lamps, step lights, pendants over the island and a chandelier in the double-height void.</li>
+      <li>The kitchen is one open space, with cabinets, the island at 850 mm and the closet sizes taken from the engineer's detail sheets.</li>
+      <li>Furniture, plants, cars, neighbouring houses and street are placeholders for scale and mood.</li>
+      <li>The roof deck and the final selected finishes are not modeled. Construction continues, so the real house may differ.</li>
+    </ul>
+    <button class="big" id="aboutClose">Close</button>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="js/core.js"></script>
+<script src="js/world.js"></script>
+<script src="js/furniture.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
